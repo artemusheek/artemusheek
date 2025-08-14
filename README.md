@@ -1,2 +1,1 @@
-<body style="background-image: url(background.jpg);"
-#soundtag is artemusheek
+<ya-tr-span data-index="0-0" data-translated="true" data-source-lang="en" data-target-lang="ru" data-value="soundtag is artemusheek" data-translation="soundtag is artemusheek" data-ch="0" data-type="trSpan" data-selected="false" style="visibility: inherit !important;">soundtag is artemusheek</ya-tr-span>
