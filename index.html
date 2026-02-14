@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebMessenger</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial; background: #0f0f0f; color: white; height: 100vh; display: flex; }
+        .sidebar { width: 300px; background: #1f1f1f; padding: 20px; overflow-y: auto; }
+        .chat { flex: 1; display: flex; flex-direction: column; }
+        .messages { flex: 1; padding: 20px; overflow-y: auto; }
+        .input-area { padding: 20px; background: #1f1f1f; display: flex; }
+        input { flex: 1; padding: 10px; border-radius: 20px; border: none; outline: none; }
+        button { padding: 10px 20px; margin-left: 10px; border-radius: 20px; border: none; background: #2196F3; color: white; cursor: pointer; }
+        .user { padding: 10px; margin: 5px 0; background: #2f2f2f; border-radius: 10px; cursor: pointer; }
+        .user:hover { background: #3f3f3f; }
+        .message { margin: 10px 0; padding: 10px; border-radius: 10px; max-width: 70%; word-wrap: break-word; }
+        .my-message { background: #2196F3; margin-left: auto; }
+        .other-message { background: #2f2f2f; }
+        .login-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #0f0f0f; }
+        .login-box { background: #1f1f1f; padding: 30px; border-radius: 10px; width: 300px; }
+        .login-box input { width: 100%; margin: 10px 0; }
+        .login-box button { width: 100%; margin: 10px 0; }
+        .selected { background: #2196F3 !important; }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+
+    <script>
+        let users = JSON.parse(localStorage.getItem('users')) || [];
+        let currentUser = JSON.parse(localStorage.getItem('currentUser')) || null;
+        let messages = JSON.parse(localStorage.getItem('messages')) || [];
+        let selectedUser = null;
+        
+        function render() {
+            if (!currentUser) {
+                renderLogin();
+            } else {
+                renderMain();
+            }
+        }
+        
+        function renderLogin() {
+            document.getElementById('app').innerHTML = `
+                <div class="login-screen">
+                    <div class="login-box">
+                        <h2 style="text-align: center; margin-bottom: 20px;">Мессенджер</h2>
+                        <input type="text" id="loginName" placeholder="Логин">
+                        <input type="password" id="loginPass" placeholder="Пароль">
+                        <button onclick="handleLogin()">Войти</button>
+                        <button onclick="handleRegister()" style="background: #4CAF50;">Регистрация</button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderMain() {
+            const otherUsers = users.filter(u => u.name !== currentUser.name);
+            const chatMessages = selectedUser ? messages.filter(m => 
+                (m.from === currentUser.name && m.to === selectedUser.name) ||
+                (m.from === selectedUser.name && m.to === currentUser.name)
+            ).sort((a, b) => a.time - b.time) : [];
+            
+            document.getElementById('app').innerHTML = `
+                <div class="sidebar">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <span>Привет, ${currentUser.name}!</span>
+                        <button onclick="logout()" style="padding: 5px;">Выйти</button>
+                    </div>
+                    <div>
+                        ${otherUsers.map(u => `
+                            <div class="user ${selectedUser && selectedUser.name === u.name ? 'selected' : ''}" 
+                                 onclick="selectUser('${u.name}')">
+                                ${u.name}
+                            </div>
+                        `).join('')}
+                        ${otherUsers.length === 0 ? '<p style="color: gray;">Нет других пользователей</p>' : ''}
+                    </div>
+                </div>
+                <div class="chat">
+                    <div class="messages" id="messages">
+                        ${chatMessages.map(m => `
+                            <div class="message ${m.from === currentUser.name ? 'my-message' : 'other-message'}">
+                                ${m.text}
+                            </div>
+                        `).join('')}
+                        ${chatMessages.length === 0 && selectedUser ? '<p style="color: gray; text-align: center;">Напишите первое сообщение</p>' : ''}
+                        ${!selectedUser ? '<p style="color: gray; text-align: center;">Выберите собеседника</p>' : ''}
+                    </div>
+                    <div class="input-area">
+                        <input type="text" id="messageInput" placeholder="Сообщение" ${!selectedUser ? 'disabled' : ''}>
+                        <button onclick="sendMessage()" ${!selectedUser ? 'disabled' : ''}>→</button>
+                    </div>
+                </div>
+            `;
+            
+            const msgs = document.getElementById('messages');
+            if (msgs) msgs.scrollTop = msgs.scrollHeight;
+        }
+        
+        function handleLogin() {
+            const name = document.getElementById('loginName').value;
+            const pass = document.getElementById('loginPass').value;
+            const user = users.find(u => u.name === name && u.pass === pass);
+            
+            if (user) {
+                currentUser = user;
+                localStorage.setItem('currentUser', JSON.stringify(user));
+                render();
+            } else {
+                alert('Неверный логин или пароль');
+            }
+        }
+        
+        function handleRegister() {
+            const name = document.getElementById('loginName').value;
+            const pass = document.getElementById('loginPass').value;
+            
+            if (!name || !pass) {
+                alert('Заполните поля');
+                return;
+            }
+            
+            if (users.find(u => u.name === name)) {
+                alert('Логин уже занят');
+                return;
+            }
+            
+            const newUser = { name, pass };
+            users.push(newUser);
+            localStorage.setItem('users', JSON.stringify(users));
+            alert('Регистрация успешна! Теперь войдите.');
+        }
+        
+        function selectUser(name) {
+            selectedUser = users.find(u => u.name === name);
+            render();
+        }
+        
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const text = input.value;
+            if (!text || !selectedUser) return;
+            
+            const msg = {
+                from: currentUser.name,
+                to: selectedUser.name,
+                text: text,
+                time: Date.now()
+            };
+            
+            messages.push(msg);
+            localStorage.setItem('messages', JSON.stringify(messages));
+            input.value = '';
+            render();
+        }
+        
+        function logout() {
+            currentUser = null;
+            selectedUser = null;
+            localStorage.removeItem('currentUser');
+            render();
+        }
+        
+        render();
+        
+        setInterval(() => {
+            if (currentUser) {
+                const newMessages = JSON.parse(localStorage.getItem('messages')) || [];
+                if (JSON.stringify(newMessages) !== JSON.stringify(messages)) {
+                    messages = newMessages;
+                    render();
+                }
+            }
+        }, 1000);
+    </script>
+</body>
+  </html>
